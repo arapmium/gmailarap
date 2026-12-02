@@ -1,0 +1,11 @@
+{
+  "api": {
+    "base_url": "https://api.vmoscloud.com",
+    "timeout": 20
+  },
+  "bot": {
+    "action_delay_seconds": 2.0,
+    "max_retries": 3,
+    "target_package": "com.google.android.gm"
+  }
+}

@@ -1,0 +1,94 @@
+# Konfigurasi XML Selector & Alur Step Bot Gmail Farm VMOS
+# Semua aksi klik & ketik dieksekusi langsung berdasarkan node XML (/sdcard/ui.xml)
+
+app:
+  play_store_pkg: "com.android.vending"
+  gms_pkg: "com.google.android.gms"
+
+xml_selectors:
+  play_store_signin:
+    class_name: "android.widget.Button"
+    texts: ["Sign in", "Login", "Masuk"]
+    exact: true
+
+  skip_ease:
+    texts: ["SKIP", "Lewati"]
+    exact: true
+
+  create_account:
+    texts: ["Create account", "Buat akun"]
+    exact: false
+
+  personal_use:
+    texts: ["For my personal use", "Untuk penggunaan pribadi"]
+    exact: false
+
+  first_name:
+    class_name: "android.widget.EditText"
+    resource_id: "firstName"
+    fallback_index: 0
+
+  last_name:
+    class_name: "android.widget.EditText"
+    resource_id: "lastName"
+    fallback_index: 1
+
+  month_spinner:
+    class_name: "android.widget.Spinner"
+    index: 0
+
+  day_input:
+    class_name: "android.widget.EditText"
+    resource_id: "day"
+    fallback_index: 0
+
+  year_input:
+    class_name: "android.widget.EditText"
+    resource_id: "year"
+    fallback_index: 1
+
+  gender_spinner:
+    class_name: "android.widget.Spinner"
+    index: 1
+
+  gender_male:
+    texts: ["Male", "Pria", "Laki-laki"]
+    exact: true
+
+  create_own_email:
+    texts: ["Create your own Gmail address", "Buat alamat Gmail Anda sendiri"]
+    exact: false
+
+  email_input:
+    class_name: "android.widget.EditText"
+    fallback_index: 0
+
+  password_input:
+    class_name: "android.widget.EditText"
+    fallback_index: 0
+
+  next_button:
+    texts: ["NEXT", "Berikutnya"]
+    exact: true
+
+  skip_phone_button:
+    texts: ["Skip", "SKIP", "Lewati"]
+    exact: true
+
+  agree_button:
+    texts: ["I agree", "Saya setuju"]
+    exact: true
+
+  post_agree_groups:
+    - label: "NOT_NOW"
+      texts: ["Not now", "Lain kali"]
+    - label: "KEEP_5GB"
+      texts: ["Keep 5 GB storage", "Pertahankan penyimpanan 5 GB"]
+    - label: "CONTINUE"
+      texts: ["Continue", "Lanjutkan"]
+    - label: "DONE"
+      texts: ["Done", "Selesai"]
+    - label: "MORE"
+      texts: ["MORE", "More", "Lainnya"]
+    - label: "ACCEPT"
+      texts: ["ACCEPT", "Accept", "Setuju", "Terima"]
