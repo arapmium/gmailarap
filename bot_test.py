@@ -187,30 +187,30 @@ def fill_name_step(api: VMOSCloudAPI, pad_code: str, tag: str, first_name: str, 
     lx, ly = ln_node["center"]
     cmds = []
     cmds.extend(api._build_natural_strokes(fx, fy, fname))
-    cmds.append(f"sleep {random.uniform(0.30, 0.50):.2f}")
+    cmds.append(f"sleep {random.uniform(0.55, 0.95):.2f}")
     cmds.extend(api._build_natural_strokes(lx, ly, lname))
-    cmds.append(f"sleep {random.uniform(0.25, 0.40):.2f}")
-    cmds.append("if dumpsys input_method | grep -qE 'mInputShown=true|mImeWindowVis=[1-9]'; then input keyevent 4; sleep 0.35; fi")
+    cmds.append(f"sleep {random.uniform(0.45, 0.75):.2f}")
+    cmds.append("if dumpsys input_method | grep -qE 'mInputShown=true|mImeWindowVis=[1-9]'; then input keyevent 4; sleep 0.45; fi")
     if next_node:
         nx, ny = next_node["center"]
-        cmds.append(f"sleep {random.uniform(0.25, 0.40):.2f}")
+        cmds.append(f"sleep {random.uniform(0.45, 0.80):.2f}")
         cmds.append(api.build_tap_cmd(nx, ny))
     api.run_cmd(pad_code, "; ".join(cmds), timeout=35)
     print(f"[{tag}]     -> Batch Name ({fx},{fy}) & ({lx},{ly}) + NEXT={bool(next_node)} selesai", flush=True)
 
     if not next_node:
-        ok_next, info_next = api.tap_selector(pad_code, "next_button", retries=4, delay=0.35, hide_kb_first=True)
+        ok_next, info_next = api.tap_selector(pad_code, "next_button", retries=4, delay=0.45, hide_kb_first=True)
         print(f"[{tag}]     -> NEXT (XML): {ok_next} | {info_next}", flush=True)
         if not ok_next:
             return False, fname, lname
-    human_pause(1.1, 1.5)
+    human_pause(1.5, 2.3)
 
     # Pastikan benar-benar sudah meninggalkan halaman Name (cek keberadaan Spinner Basic Info)
     chk_nodes = api.get_xml_dom_nodes(pad_code, filter_grep="firstName|Enter your name|Spinner|Basic information")
     if not api.find_spinner_nodes(chk_nodes):
-        ok_re, info_re = api.tap_selector(pad_code, "next_button", retries=3, delay=0.35, hide_kb_first=True)
+        ok_re, info_re = api.tap_selector(pad_code, "next_button", retries=3, delay=0.45, hide_kb_first=True)
         print(f"[{tag}]     -> Re-tap NEXT Name (XML): {ok_re} | {info_re}", flush=True)
-        human_pause(1.2, 1.6)
+        human_pause(1.5, 2.1)
     return True, fname, lname
 
 
@@ -244,49 +244,49 @@ def fill_basic_info_step(api: VMOSCloudAPI, pad_code: str, tag: str):
     # Batch 1: Ketik Day + Year -> tutup keyboard -> jeda stabil -> tap Month Spinner dalam 1x asyncCmd
     cmds1 = []
     cmds1.extend(api._build_natural_strokes(dx, dy, day))
-    cmds1.append(f"sleep {random.uniform(0.25, 0.40):.2f}")
+    cmds1.append(f"sleep {random.uniform(0.45, 0.80):.2f}")
     cmds1.extend(api._build_natural_strokes(yx, yy, year))
-    cmds1.append(f"sleep {random.uniform(0.25, 0.40):.2f}")
-    cmds1.append("if dumpsys input_method | grep -qE 'mInputShown=true|mImeWindowVis=[1-9]'; then input keyevent 4; sleep 0.45; fi")
+    cmds1.append(f"sleep {random.uniform(0.45, 0.75):.2f}")
+    cmds1.append("if dumpsys input_method | grep -qE 'mInputShown=true|mImeWindowVis=[1-9]'; then input keyevent 4; sleep 0.55; fi")
     cmds1.append(api.build_tap_cmd(msx, msy))
     api.run_cmd(pad_code, "; ".join(cmds1), timeout=30)
     print(f"[{tag}]     -> Batch Day '{day}' + Year '{year}' + Month Spinner ({msx},{msy}) OK", flush=True)
-    human_pause(0.45, 0.65)
+    human_pause(0.65, 1.05)
 
     # Pilih Month (XML, dukung Inggris & Indonesia) — jika dropdown belum kebuka, tap ulang Month Spinner otomatis!
-    ok_m, info_m = api.find_and_tap(pad_code, month_pats, retries=2, delay=0.35, exact=True)
+    ok_m, info_m = api.find_and_tap(pad_code, month_pats, retries=2, delay=0.40, exact=True)
     if not ok_m:
         api.tap(pad_code, msx, msy)
-        human_pause(0.45, 0.65)
-        ok_m, info_m = api.find_and_tap(pad_code, month_pats, retries=3, delay=0.35, exact=True)
+        human_pause(0.65, 1.05)
+        ok_m, info_m = api.find_and_tap(pad_code, month_pats, retries=3, delay=0.40, exact=True)
     print(f"[{tag}]     -> Month '{month}' (XML): {ok_m} | {info_m}", flush=True)
     if not ok_m:
         return False
-    human_pause(0.35, 0.55)
+    human_pause(0.55, 0.90)
 
     # Buka Gender Spinner & pilih Male — auto re-tap spinner jika dropdown belum terbuka
     api.tap(pad_code, gsx, gsy)
-    human_pause(0.45, 0.65)
-    ok_g, info_g = api.tap_selector(pad_code, "gender_male", retries=2, delay=0.35)
+    human_pause(0.65, 1.05)
+    ok_g, info_g = api.tap_selector(pad_code, "gender_male", retries=2, delay=0.40)
     if not ok_g:
         api.tap(pad_code, gsx, gsy)
-        human_pause(0.45, 0.65)
-        ok_g, info_g = api.tap_selector(pad_code, "gender_male", retries=3, delay=0.35)
+        human_pause(0.65, 1.05)
+        ok_g, info_g = api.tap_selector(pad_code, "gender_male", retries=3, delay=0.40)
     print(f"[{tag}]     -> Gender 'Male' (XML): {ok_g} | {info_g}", flush=True)
     if not ok_g:
         return False
-    human_pause(0.35, 0.55)
+    human_pause(0.55, 0.95)
 
     if next_node:
         nx, ny = next_node["center"]
         api.tap(pad_code, nx, ny)
         print(f"[{tag}]     -> NEXT (XML-cached): TAPPED ({nx},{ny})", flush=True)
-        human_pause(1.0, 1.4)
+        human_pause(1.4, 2.2)
         return True
 
-    ok_next, info_next = api.tap_selector(pad_code, "next_button", retries=4, delay=0.35, hide_kb_first=True)
+    ok_next, info_next = api.tap_selector(pad_code, "next_button", retries=4, delay=0.40, hide_kb_first=True)
     print(f"[{tag}]     -> NEXT (XML): {ok_next} | {info_next}", flush=True)
-    human_pause(1.0, 1.4)
+    human_pause(1.4, 2.2)
     return ok_next
 
 
@@ -310,7 +310,7 @@ def fill_email_step(api: VMOSCloudAPI, pad_code: str, tag: str, first_name: str)
             ox, oy = own_node["center"]
             api.tap(pad_code, ox, oy)
             print(f"[{tag}]     -> Create your own (XML): True | TAPPED ({ox},{oy})", flush=True)
-            time.sleep(0.85)
+            human_pause(1.0, 1.4)
             continue
         time.sleep(0.55)
 
@@ -335,22 +335,22 @@ def fill_email_step(api: VMOSCloudAPI, pad_code: str, tag: str, first_name: str)
         if attempt > 1:
             cmds.append(f"input tap {ex} {ey}; input keyevent 123; for i in $(seq 1 30); do input keyevent 67; done; sleep 0.25")
         cmds.extend(api._build_natural_strokes(ex, ey, username))
-        cmds.append(f"sleep {random.uniform(0.25, 0.40):.2f}")
-        cmds.append("if dumpsys input_method | grep -qE 'mInputShown=true|mImeWindowVis=[1-9]'; then input keyevent 4; sleep 0.40; fi")
+        cmds.append(f"sleep {random.uniform(0.45, 0.80):.2f}")
+        cmds.append("if dumpsys input_method | grep -qE 'mInputShown=true|mImeWindowVis=[1-9]'; then input keyevent 4; sleep 0.45; fi")
         if next_node:
             nx, ny = next_node["center"]
-            cmds.append(f"sleep {random.uniform(0.25, 0.40):.2f}")
+            cmds.append(f"sleep {random.uniform(0.50, 0.90):.2f}")
             cmds.append(api.build_tap_cmd(nx, ny))
         api.run_cmd(pad_code, "; ".join(cmds), timeout=35)
 
         if not next_node:
-            ok_next, info_next = api.tap_selector(pad_code, "next_button", retries=4, delay=0.35, hide_kb_first=True)
+            ok_next, info_next = api.tap_selector(pad_code, "next_button", retries=4, delay=0.45, hide_kb_first=True)
             print(f"[{tag}]     -> NEXT (XML): {ok_next} | {info_next}", flush=True)
             if not ok_next:
                 return False, ""
         else:
             print(f"[{tag}]     -> Batch Username + NEXT ({next_node['center'][0]},{next_node['center'][1]}) OK", flush=True)
-        human_pause(1.1, 1.5)
+        human_pause(1.5, 2.3)
 
         # Pastikan benar-benar sudah pindah ke halaman Password (bukan tertahan di Email / taken)
         for _chk in range(3):
@@ -399,21 +399,21 @@ def fill_password_step(api: VMOSCloudAPI, pad_code: str, tag: str, password: str
         px, py = pw_node["center"]
         cmds = []
         cmds.extend(api._build_natural_strokes(px, py, password))
-        cmds.append(f"sleep {random.uniform(0.30, 0.45):.2f}")
-        cmds.append("if dumpsys input_method | grep -qE 'mInputShown=true|mImeWindowVis=[1-9]'; then input keyevent 4; sleep 0.40; fi")
+        cmds.append(f"sleep {random.uniform(0.50, 0.85):.2f}")
+        cmds.append("if dumpsys input_method | grep -qE 'mInputShown=true|mImeWindowVis=[1-9]'; then input keyevent 4; sleep 0.45; fi")
         if next_node:
             nx, ny = next_node["center"]
-            cmds.append(f"sleep {random.uniform(0.25, 0.45):.2f}")
+            cmds.append(f"sleep {random.uniform(0.50, 0.90):.2f}")
             cmds.append(api.build_tap_cmd(nx, ny))
         api.run_cmd(pad_code, "; ".join(cmds), timeout=35)
         print(f"[{tag}]     -> [Try {pw_try}] Batch Password ({px},{py}) + NEXT={bool(next_node)} OK", flush=True)
 
         if not next_node:
-            ok_next, info_next = api.tap_selector(pad_code, "next_button", retries=4, delay=0.35, hide_kb_first=True)
+            ok_next, info_next = api.tap_selector(pad_code, "next_button", retries=4, delay=0.45, hide_kb_first=True)
             print(f"[{tag}]     -> NEXT (XML): {ok_next} | {info_next}", flush=True)
             if not ok_next:
                 return False
-        human_pause(1.3, 1.8)
+        human_pause(1.7, 2.6)
 
         # Cek apakah masih ada error "Enter a password" / kotak masih kosong -> ulangi sekali jika perlu
         chk = " | ".join(api.visible_texts(pad_code)).lower()
@@ -599,7 +599,7 @@ def review_account_step(api: VMOSCloudAPI, pad_code: str, tag: str) -> bool:
             ok_sk, info_sk = api.tap_selector(pad_code, "skip_phone_button", retries=3, delay=0.4, hide_kb_first=True)
             print(f"[{tag}] [11a] Skip halaman opsional ({sk_round}) (XML): {ok_sk} | {info_sk}", flush=True)
             if ok_sk:
-                human_pause(1.2, 1.8)
+                human_pause(1.4, 2.2)
                 continue
         break
 
@@ -614,9 +614,9 @@ def review_account_step(api: VMOSCloudAPI, pad_code: str, tag: str) -> bool:
             return False
 
     print(f"[{tag}] [11] Halaman 'Review your account info' -> Klik NEXT (XML)...", flush=True)
-    ok_next, info_next = api.tap_selector(pad_code, "next_button", retries=5, delay=0.4, hide_kb_first=True)
+    ok_next, info_next = api.tap_selector(pad_code, "next_button", retries=5, delay=0.45, hide_kb_first=True)
     print(f"[{tag}]     -> NEXT (XML): {ok_next} | {info_next}", flush=True)
-    human_pause(0.9, 1.3)
+    human_pause(1.3, 2.0)
     return ok_next
 
 
@@ -628,17 +628,17 @@ def agree_terms_step(api: VMOSCloudAPI, pad_code: str, tag: str) -> bool:
         x2 = random.randint(int(w * 0.44), int(w * 0.56))
         y1 = random.randint(int(h * 0.78), int(h * 0.85))
         y2 = random.randint(int(h * 0.16), int(h * 0.24))
-        dur = random.randint(240, 320)
+        dur = random.randint(260, 360)
         api.run_cmd(
             pad_code,
-            f"input swipe {x1} {y1} {x2} {y2} {dur}; sleep 0.30; input swipe {x1} {y1} {x2} {y2} {dur}",
-            timeout=12,
+            f"input swipe {x1} {y1} {x2} {y2} {dur}; sleep {random.uniform(0.45, 0.75):.2f}; input swipe {x1} {y1} {x2} {y2} {dur}",
+            timeout=14,
         )
-        time.sleep(0.35)
-        ok_ag, info_ag = api.tap_selector(pad_code, "agree_button", retries=2, delay=0.35)
+        human_pause(0.55, 0.85)
+        ok_ag, info_ag = api.tap_selector(pad_code, "agree_button", retries=2, delay=0.40)
         if ok_ag:
             print(f"[{tag}]     -> [Scroll {s}] I agree (XML): True | {info_ag}", flush=True)
-            human_pause(1.0, 1.4)
+            human_pause(1.3, 2.0)
             return True
     print(f"[{tag}]     [-] Tombol 'I agree' tidak ditemukan setelah scroll.", flush=True)
     return False

@@ -40,6 +40,8 @@ class TelegramBotController:
         self.created_accounts: list[str] = []
         self.device_states: dict[str, tuple[int, str]] = {}
         self.last_alert: str = ""
+        self.custom_first_name: str = DEFAULT_FIRST_NAME
+        self.custom_password: str = DEFAULT_PASSWORD
 
     def api_call(self, method: str, payload: dict | None = None, files: dict | None = None, timeout: int = 35) -> dict:
         url = f"{self.base_url}/{method}"
@@ -105,6 +107,9 @@ class TelegramBotController:
                     {"text": "📊 Status VMOS & Job", "callback_data": "cmd_status"},
                 ],
                 [
+                    {"text": f"⚙️ Nama|Pass ({self.custom_first_name})", "callback_data": "cmd_set_cred"},
+                ],
+                [
                     {"text": "📄 Akun Tersimpan", "callback_data": "cmd_accounts"},
                     {"text": "📥 Export accounts.txt", "callback_data": "cmd_export"},
                 ],
@@ -114,6 +119,62 @@ class TelegramBotController:
                 ],
             ]
         }
+
+    def target_menu_markup(self) -> dict:
+        return {
+            "inline_keyboard": [
+                [
+                    {"text": "1", "callback_data": "wiz_target_1"},
+                    {"text": "5", "callback_data": "wiz_target_5"},
+                    {"text": "10", "callback_data": "wiz_target_10"},
+                ],
+                [
+                    {"text": "25", "callback_data": "wiz_target_25"},
+                    {"text": "∞ Tanpa Batas", "callback_data": "wiz_target_0"},
+                ],
+                [
+                    {"text": "✏️ Custom", "callback_data": "wiz_target_custom"},
+                    {"text": "❌ Batal", "callback_data": "wiz_cancel"},
+                ],
+            ]
+        }
+
+    def cred_menu_markup(self) -> dict:
+        return {
+            "inline_keyboard": [
+                [
+                    {"text": f"✅ Pakai: {self.custom_first_name}|{self.custom_password}", "callback_data": "wiz_cred_default"},
+                ],
+                [
+                    {"text": "✏️ Ubah (nama|pass)", "callback_data": "wiz_cred_custom"},
+                    {"text": "❌ Batal", "callback_data": "wiz_cancel"},
+                ],
+            ]
+        }
+
+    def adb_menu_markup(self) -> dict:
+        return {
+            "inline_keyboard": [
+                [
+                    {"text": "✅ Ya (y)", "callback_data": "wiz_adb_y"},
+                    {"text": "❌ Tidak (n)", "callback_data": "wiz_adb_n"},
+                ],
+                [
+                    {"text": "❌ Batal", "callback_data": "wiz_cancel"},
+                ],
+            ]
+        }
+
+    @staticmethod
+    def parse_name_pass(raw: str) -> tuple[bool, str, str, str]:
+        if "|" not in raw:
+            return False, "", "", "⚠️ Format harus `nama|pass` (contoh: `budi|rahasia123`)."
+        nama, pw = [p.strip() for p in raw.split("|", 1)]
+        if not nama or not nama.replace(" ", "").isalpha():
+            return False, "", "", "⚠️ Nama harus berupa huruf saja (contoh: `budi|rahasia123`)."
+        if len(pw) < 8:
+            return False, "", "", "⚠️ Password minimal 8 karakter (contoh: `budi|rahasia123`)."
+        return True, nama, pw, ""
 
     def is_authorized(self, user_id: int) -> bool:
         if not self.admin_ids:
@@ -423,9 +484,24 @@ class TelegramBotController:
             self.send_msg(chat_id, "❌ Wizard dibatalkan.", reply_markup=self.main_menu_markup())
             return True
 
+        if step == "set_cred":
+            ok, nama, pw, err = self.parse_name_pass(t)
+            if not ok:
+                self.send_msg(chat_id, err)
+                return True
+            self.custom_first_name = nama
+            self.custom_password = pw
+            self.user_wizards.pop(chat_id, None)
+            self.send_msg(
+                chat_id,
+                f"✅ Nama & Password diperbarui!\n• Nama: {nama}\n• Password: {pw}",
+                reply_markup=self.main_menu_markup(),
+            )
+            return True
+
         if step == "target":
             if not t.isdigit():
-                self.send_msg(chat_id, "⚠️ Masukkan angka valid (contoh: 1, 5, 10, atau 0 untuk unlimited):")
+                self.send_msg(chat_id, "⚠️ Masukkan angka valid (contoh: 1, 5, 10, atau 0 untuk tanpa batas):")
                 return True
             wiz["target"] = int(t)
             wiz["step"] = "phones"
@@ -438,38 +514,35 @@ class TelegramBotController:
                 self.send_msg(chat_id, "⚠️ Ketik `all` atau angka minimal 1:")
                 return True
             wiz["phones"] = "all" if low in ("all", "semua") else low
-            wiz["step"] = "first_name"
-            self.send_msg(chat_id, f"3️⃣ Nama depan? Ketik `-` untuk default ({DEFAULT_FIRST_NAME}), atau ketik nama baru:")
+            wiz["step"] = "cred"
+            self.send_msg(
+                chat_id,
+                f"3️⃣ Setting Nama & Password\n• Aktif: {self.custom_first_name}|{self.custom_password}\n\nPilih tombol di bawah atau ketik langsung `nama|pass`:",
+                reply_markup=self.cred_menu_markup(),
+            )
             return True
 
-        if step == "first_name":
+        if step == "cred":
             if t == "-":
-                wiz["first_name"] = DEFAULT_FIRST_NAME
-            elif t.replace(" ", "").isalpha():
-                wiz["first_name"] = t
+                wiz["first_name"] = self.custom_first_name
+                wiz["password"] = self.custom_password
             else:
-                self.send_msg(chat_id, "⚠️ Masukkan huruf saja atau `-` untuk default:")
-                return True
-            wiz["step"] = "password"
-            self.send_msg(chat_id, f"4️⃣ Password? Ketik `-` untuk default ({DEFAULT_PASSWORD}), atau ketik password baru (min 8 karakter):")
-            return True
-
-        if step == "password":
-            if t == "-":
-                wiz["password"] = DEFAULT_PASSWORD
-            elif len(t) >= 8:
-                wiz["password"] = t
-            else:
-                self.send_msg(chat_id, "⚠️ Password minimal 8 karakter atau `-` untuk default:")
-                return True
+                ok, nama, pw, err = self.parse_name_pass(t)
+                if not ok:
+                    self.send_msg(chat_id, err)
+                    return True
+                wiz["first_name"] = nama
+                wiz["password"] = pw
+                self.custom_first_name = nama
+                self.custom_password = pw
             wiz["step"] = "adb"
-            self.send_msg(chat_id, "5️⃣ Login ke HP asli lewat ADB? Ketik `y` atau `n`:")
+            self.send_msg(chat_id, "4️⃣ Login ke HP asli lewat ADB?", reply_markup=self.adb_menu_markup())
             return True
 
         if step == "adb":
             low = t.lower()
             if low not in ("y", "n", "ya", "tidak"):
-                self.send_msg(chat_id, "⚠️ Ketik `y` atau `n`:")
+                self.send_msg(chat_id, "⚠️ Ketik `y` atau `n`, atau klik tombol:", reply_markup=self.adb_menu_markup())
                 return True
             use_adb = low in ("y", "ya")
             self.user_wizards.pop(chat_id, None)
@@ -509,15 +582,15 @@ class TelegramBotController:
             self.send_msg(chat_id, self.build_status_text(), reply_markup=self.main_menu_markup())
         elif cmd == "/farm":
             self.user_wizards[chat_id] = {"step": "target"}
-            self.send_msg(chat_id, "1️⃣ Mau berapa akun dibuat? (Ketik angka, `0` = unlimited, atau `/cancel` untuk batal):")
+            self.send_msg(chat_id, "1️⃣ Mau berapa akun dibuat?", reply_markup=self.target_menu_markup())
         elif cmd == "/run":
             if len(parts) < 2 or not parts[1].isdigit():
                 self.send_msg(chat_id, "⚠️ Format: /run <jumlah> [all|1|2] [nama] [password] [y|n]\nContoh: /run 5 all")
                 return
             target = int(parts[1])
             phones = parts[2] if len(parts) >= 3 else "all"
-            fname = parts[3] if len(parts) >= 4 else DEFAULT_FIRST_NAME
-            pw = parts[4] if len(parts) >= 5 else DEFAULT_PASSWORD
+            fname = parts[3] if len(parts) >= 4 else self.custom_first_name
+            pw = parts[4] if len(parts) >= 5 else self.custom_password
             use_adb = (parts[5].lower() in ("y", "ya", "adb")) if len(parts) >= 6 else False
             res = self.start_farm_job(chat_id, target, phones, fname, pw, use_adb)
             if res:
@@ -558,7 +631,67 @@ class TelegramBotController:
             self.send_msg(chat_id, self.build_status_text(), reply_markup=self.main_menu_markup())
         elif data == "cmd_wizard":
             self.user_wizards[chat_id] = {"step": "target"}
-            self.send_msg(chat_id, "1️⃣ Mau berapa akun dibuat? (Ketik angka, `0` = unlimited, atau `/cancel` untuk batal):")
+            self.send_msg(chat_id, "1️⃣ Mau berapa akun dibuat?", reply_markup=self.target_menu_markup())
+        elif data == "cmd_set_cred":
+            self.user_wizards[chat_id] = {"step": "set_cred"}
+            self.send_msg(
+                chat_id,
+                f"⚙️ Setting Nama & Password\n"
+                f"Saat ini: {self.custom_first_name}|{self.custom_password}\n\n"
+                f"Kirim dengan format:\n`nama|pass`\n\nContoh: `budi|rahasia123`\n(ketik `/cancel` untuk batal)",
+            )
+        elif data == "wiz_cancel":
+            self.user_wizards.pop(chat_id, None)
+            self.send_msg(chat_id, "❌ Wizard dibatalkan.", reply_markup=self.main_menu_markup())
+        elif data.startswith("wiz_target_"):
+            val = data.replace("wiz_target_", "", 1)
+            if val == "custom":
+                self.user_wizards[chat_id] = {"step": "target"}
+                self.send_msg(chat_id, "✏️ Ketik jumlah akun yang diinginkan (angka, atau `0` untuk tanpa batas):")
+            elif val.isdigit():
+                target_num = int(val)
+                label = "∞ Tanpa Batas" if target_num == 0 else str(target_num)
+                self.user_wizards[chat_id] = {"step": "phones", "target": target_num}
+                self.send_msg(
+                    chat_id,
+                    f"✅ Target akun: {label}\n\n2️⃣ Pakai berapa phone VMOS? Ketik `all` atau angka (contoh: `1` atau `2`):",
+                )
+        elif data == "wiz_cred_default":
+            wiz = self.user_wizards.get(chat_id)
+            if not wiz:
+                self.send_msg(chat_id, "⚠️ Sesi wizard sudah habis. Mulai ulang dari /farm.", reply_markup=self.main_menu_markup())
+                return
+            wiz["first_name"] = self.custom_first_name
+            wiz["password"] = self.custom_password
+            wiz["step"] = "adb"
+            self.send_msg(
+                chat_id,
+                f"✅ Menggunakan: {self.custom_first_name}|{self.custom_password}\n\n4️⃣ Login ke HP asli lewat ADB?",
+                reply_markup=self.adb_menu_markup(),
+            )
+        elif data == "wiz_cred_custom":
+            wiz = self.user_wizards.get(chat_id)
+            if not wiz:
+                self.send_msg(chat_id, "⚠️ Sesi wizard sudah habis. Mulai ulang dari /farm.", reply_markup=self.main_menu_markup())
+                return
+            wiz["step"] = "cred"
+            self.send_msg(chat_id, "✏️ Kirim Nama & Password dengan format:\n`nama|pass`\n\nContoh: `budi|rahasia123`")
+        elif data in ("wiz_adb_y", "wiz_adb_n"):
+            wiz = self.user_wizards.pop(chat_id, None)
+            if not wiz:
+                self.send_msg(chat_id, "⚠️ Sesi wizard sudah habis. Mulai ulang dari /farm.", reply_markup=self.main_menu_markup())
+                return
+            use_adb = data == "wiz_adb_y"
+            res = self.start_farm_job(
+                chat_id=chat_id,
+                target=wiz["target"],
+                phones=wiz["phones"],
+                first_name=wiz["first_name"],
+                password=wiz["password"],
+                use_adb=use_adb,
+            )
+            if res:
+                self.send_msg(chat_id, res)
         elif data == "cmd_accounts":
             self.send_msg(chat_id, self.get_accounts_summary(), reply_markup=self.main_menu_markup())
         elif data == "cmd_export":

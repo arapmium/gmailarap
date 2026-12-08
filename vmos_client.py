@@ -268,8 +268,8 @@ class VMOSCloudAPI:
         """Tap bounds XML lalu ketik dengan suku kata 1-2 karakter alami (anti-phone-verify)."""
         tx = max(1, x + random.randint(-12, 12))
         ty = max(1, y + random.randint(-6, 6))
-        dur = random.randint(55, 95)
-        cmds = [f"input swipe {tx} {ty} {tx} {ty} {dur}", f"sleep {random.uniform(0.25, 0.40):.2f}"]
+        dur = random.randint(60, 110)
+        cmds = [f"input swipe {tx} {ty} {tx} {ty} {dur}", f"sleep {random.uniform(0.35, 0.65):.2f}"]
         clean = text.replace("'", "")
         if not clean:
             return cmds
@@ -286,7 +286,10 @@ class VMOSCloudAPI:
             cmds.append(f"input text '{piece}'")
             i += step
             if i < n:
-                cmds.append(f"sleep {random.uniform(0.08, 0.18):.2f}")
+                if random.random() < 0.15:
+                    cmds.append(f"sleep {random.uniform(0.28, 0.45):.2f}")
+                else:
+                    cmds.append(f"sleep {random.uniform(0.12, 0.28):.2f}")
         return cmds
 
     def xml_type_into_field(
