@@ -17,6 +17,7 @@ if hasattr(sys.stdout, "reconfigure"):
 
 BOT_DIR = os.path.dirname(os.path.abspath(__file__))
 BOT_SCRIPT = os.path.join(BOT_DIR, "bot_test.py")
+ENV_FILE = os.path.join(BOT_DIR, ".env")
 
 
 class TelegramBotController:
@@ -108,6 +109,7 @@ class TelegramBotController:
                 ],
                 [
                     {"text": f"⚙️ Nama|Pass ({self.custom_first_name})", "callback_data": "cmd_set_cred"},
+                    {"text": "🔑 Setting VMOS Key", "callback_data": "cmd_set_vmos"},
                 ],
                 [
                     {"text": "📄 Akun Tersimpan", "callback_data": "cmd_accounts"},
@@ -175,6 +177,50 @@ class TelegramBotController:
         if len(pw) < 8:
             return False, "", "", "⚠️ Password minimal 8 karakter (contoh: `budi|rahasia123`)."
         return True, nama, pw, ""
+
+    @staticmethod
+    def parse_vmos_keys(raw: str) -> tuple[bool, str, str, str]:
+        if "|" not in raw:
+            return False, "", "", "⚠️ Format harus `access_key|secret_key`."
+        ak, sk = [p.strip() for p in raw.split("|", 1)]
+        if len(ak) < 8 or len(sk) < 8 or " " in ak or " " in sk:
+            return False, "", "", "⚠️ Access Key & Secret Key tidak valid (minimal 8 karakter tanpa spasi)."
+        return True, ak, sk, ""
+
+    @staticmethod
+    def mask_key(val: str) -> str:
+        if not val:
+            return "(kosong)"
+        if len(val) <= 8:
+            return "*" * len(val)
+        return f"{val[:4]}...{val[-4:]}"
+
+    @staticmethod
+    def update_env_vars(updates: dict[str, str]):
+        lines: list[str] = []
+        if os.path.isfile(ENV_FILE):
+            with open(ENV_FILE, "r", encoding="utf-8") as f:
+                lines = f.read().splitlines()
+
+        remaining = dict(updates)
+        new_lines: list[str] = []
+        for line in lines:
+            stripped = line.strip()
+            if stripped and not stripped.startswith("#") and "=" in stripped:
+                k = stripped.split("=", 1)[0].strip()
+                if k in remaining:
+                    new_lines.append(f"{k}={remaining.pop(k)}")
+                    continue
+            new_lines.append(line)
+
+        for k, v in remaining.items():
+            new_lines.append(f"{k}={v}")
+
+        with open(ENV_FILE, "w", encoding="utf-8") as f:
+            f.write("\n".join(new_lines) + "\n")
+
+        for k, v in updates.items():
+            os.environ[k] = v
 
     def is_authorized(self, user_id: int) -> bool:
         if not self.admin_ids:
@@ -499,6 +545,22 @@ class TelegramBotController:
             )
             return True
 
+        if step == "set_vmos":
+            ok, ak, sk, err = self.parse_vmos_keys(t)
+            if not ok:
+                self.send_msg(chat_id, err)
+                return True
+            self.update_env_vars({"VMOS_ACCESS_KEY": ak, "VMOS_SECRET_KEY": sk})
+            self.user_wizards.pop(chat_id, None)
+            self.send_msg(
+                chat_id,
+                f"✅ VMOS Key & Secret Key diperbarui (tersimpan ke .env)!\n"
+                f"• Access Key: {self.mask_key(ak)}\n"
+                f"• Secret Key: {self.mask_key(sk)}",
+                reply_markup=self.main_menu_markup(),
+            )
+            return True
+
         if step == "target":
             if not t.isdigit():
                 self.send_msg(chat_id, "⚠️ Masukkan angka valid (contoh: 1, 5, 10, atau 0 untuk tanpa batas):")
@@ -639,6 +701,17 @@ class TelegramBotController:
                 f"⚙️ Setting Nama & Password\n"
                 f"Saat ini: {self.custom_first_name}|{self.custom_password}\n\n"
                 f"Kirim dengan format:\n`nama|pass`\n\nContoh: `budi|rahasia123`\n(ketik `/cancel` untuk batal)",
+            )
+        elif data == "cmd_set_vmos":
+            self.user_wizards[chat_id] = {"step": "set_vmos"}
+            cur_ak = self.mask_key(os.getenv("VMOS_ACCESS_KEY") or "")
+            cur_sk = self.mask_key(os.getenv("VMOS_SECRET_KEY") or "")
+            self.send_msg(
+                chat_id,
+                f"🔑 Setting VMOS Key & Secret Key\n"
+                f"• Access Key saat ini: {cur_ak}\n"
+                f"• Secret Key saat ini: {cur_sk}\n\n"
+                f"Kirim dengan format:\n`access_key|secret_key`\n\n(ketik `/cancel` untuk batal)",
             )
         elif data == "wiz_cancel":
             self.user_wizards.pop(chat_id, None)
